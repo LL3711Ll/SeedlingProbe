@@ -1,0 +1,52 @@
+# 用法：
+# 1. GitHub 网页新建一个仓库（Public 即可）
+# 2. Add file -> Upload files，把手机上 /sdcard/Download/SeedlingProbe.tar.gz 传上去，Commit
+# 3. Add file -> Create new file，文件名填 .github/workflows/build.yml，把本文件内容整段粘进去，Commit
+# 4. 进 Actions 页面，点 Build SeedlingProbe APK -> Run workflow
+# 5. 跑完在 Artifacts 里下载 SeedlingProbe-debug
+
+name: Build SeedlingProbe APK
+
+on:
+  workflow_dispatch:      # 允许在网页上手动触发
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 解压工程包
+        run: |
+          tar -xzf SeedlingProbe.tar.gz
+          echo "---- 解压后的结构 ----"
+          find SeedlingProbe -type f | sort
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: 编译 debug APK
+        working-directory: SeedlingProbe
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: 列出产物
+        run: ls -l SeedlingProbe/app/build/outputs/apk/debug/ || true
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeedlingProbe-debug
+          path: SeedlingProbe/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
